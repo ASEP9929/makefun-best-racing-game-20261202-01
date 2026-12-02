@@ -272,12 +272,11 @@ export class Renderer {
       this.addParticle(car.x - Math.cos(car.angle) * 22, car.y - Math.sin(car.angle) * 22, 'smoke');
     }
     ctx.restore();
-    // Name tag above the car.
+    // Name tag above the car, in world space so it tracks the car.
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.font = 'bold 12px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    const sp = this.worldToScreen(car.x, car.y - 34);
-    ctx.fillText(t.name.toUpperCase(), sp.x, sp.y);
+    ctx.fillText(t.name.toUpperCase(), car.x, car.y - 34);
   }
 
   /** HUD: lap, speed, position, clock, minimap, buttons. Never over the road. */
@@ -335,7 +334,7 @@ export class Renderer {
 
     // Bottom-left: controls + mute button.
     ctx.fillStyle = 'rgba(10,12,16,0.72)';
-    ctx.fillRect(16, H - 66, 330, 52);
+    ctx.fillRect(16, H - 66, 400, 52);
     ctx.fillStyle = '#c8d0d8';
     ctx.font = '13px system-ui, sans-serif';
     ctx.textAlign = 'left';
@@ -412,7 +411,9 @@ export class Renderer {
     const cx = W / 2;
     const cy = 190;
     for (let i = 0; i < 3; i++) {
-      const lit = count === 'GO' || (3 - i) <= count;
+      // Light i lights up when the count reaches 3 - i: at "3" one light,
+      // at "2" two lights, at "1" all three, then GO.
+      const lit = count === 'GO' || i <= (3 - count);
       ctx.fillStyle = lit ? '#ff3b30' : 'rgba(255,255,255,0.18)';
       ctx.beginPath();
       ctx.arc(cx - 70 + i * 70, cy, 26, 0, TAU);

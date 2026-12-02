@@ -29,7 +29,7 @@ function catmullRom(p0, p1, p2, p3, t) {
 
 function buildSamples() {
   const n = CONTROL_POINTS.length;
-  const samples = [];
+  const points = [];
   const stepsPerSegment = 34;
   for (let i = 0; i < n; i++) {
     const p0 = CONTROL_POINTS[(i - 1 + n) % n];
@@ -37,31 +37,32 @@ function buildSamples() {
     const p2 = CONTROL_POINTS[(i + 1) % n];
     const p3 = CONTROL_POINTS[(i + 2) % n];
     for (let s = 0; s < stepsPerSegment; s++) {
-      samples.push(catmullRom(p0, p1, p2, p3, s / stepsPerSegment));
+      points.push(catmullRom(p0, p1, p2, p3, s / stepsPerSegment));
     }
   }
-  // Tangents, normals, curvature and cumulative distance.
-  const count = samples.length;
+  // Tangents, normals, curvature and cumulative distance, from the raw points.
+  const count = points.length;
+  const samples = [];
   let total = 0;
   for (let i = 0; i < count; i++) {
-    const a = samples[(i - 1 + count) % count];
-    const b = samples[(i + 1) % count];
+    const a = points[(i - 1 + count) % count];
+    const b = points[(i + 1) % count];
     const dx = b[0] - a[0];
     const dy = b[1] - a[1];
     const len = Math.hypot(dx, dy) || 1;
     const tangent = [dx / len, dy / len];
     const normal = [-tangent[1], tangent[0]];
-    const prev = samples[(i - 2 + count) % count];
-    const next = samples[(i + 2) % count];
+    const prev = points[(i - 2 + count) % count];
+    const next = points[(i + 2) % count];
     const turn = Math.atan2(next[1] - prev[1], next[0] - prev[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]);
     const curvature = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
-    samples[i] = {
-      x: samples[i][0], y: samples[i][1],
+    samples.push({
+      x: points[i][0], y: points[i][1],
       tx: tangent[0], ty: tangent[1],
       nx: normal[0], ny: normal[1],
       curvature, distance: total,
-    };
-    total += Math.hypot(samples[(i + 1) % count][0] - samples[i][0], samples[(i + 1) % count][1] - samples[i][1]);
+    });
+    total += Math.hypot(points[(i + 1) % count][0] - points[i][0], points[(i + 1) % count][1] - points[i][1]);
   }
   return { samples, length: total };
 }

@@ -41,6 +41,8 @@ let message = '';
 let messageUntil = 0;
 let finishResult = null;
 let muted = false;
+let shotDriver = null; // AI drives the player car in screenshot presets only.
+let shotFrozen = false; // Freeze the race at the line for the finish screenshot.
 let lastFrame = performance.now();
 
 function gridSpot(index) {
@@ -143,8 +145,14 @@ function step(dt) {
   raceTimeMs = performance.now() - raceStartMs;
 
   // Player.
-  const drive = input.drive();
-  player.step(dt, drive);
+  if (shotDriver) {
+    // Screenshot presets: the player car drives itself so the shot shows the
+    // race at speed instead of a parked car.
+    shotDriver.drive(dt);
+  } else {
+    const drive = input.drive();
+    player.step(dt, drive);
+  }
   if (player.drifting) {
     renderer.addSkidMark(player.x - Math.cos(player.angle) * 20, player.y - Math.sin(player.angle) * 20, player.angle);
   }
@@ -219,7 +227,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
   handleClicks();
-  if (!paused) {
+  if (!paused && !shotFrozen) {
     step(dt);
     renderer.updateParticles(dt);
   }
@@ -247,6 +255,7 @@ function applyShotPreset() {
   raceStartMs = performance.now() - 1000;
   playerLap.start(raceStartMs);
   rivalLaps.forEach((lap) => lap.start(raceStartMs));
+  shotDriver = new AiDriver(player, 0.9);
   if (shotMode === 'corner') {
     // Place the field mid-Hairpin, player drifting, lap 1.
     const spot = pointAt(0.30, 6);
@@ -278,9 +287,13 @@ function applyShotPreset() {
       rivalLaps[i - 1].nextCheckpoint = 2;
     });
   } else if (shotMode === 'finish') {
+    // Freeze the field a car-length before the chequered line on lap 3: the
+    // screenshot shows the finish line, the cars and the HUD at racing speed.
+    shotFrozen = true;
     const spot = pointAt(0.995, 0);
     player.x = spot.x; player.y = spot.y; player.angle = spot.angle;
     player.vx = Math.cos(spot.angle) * 600; player.vy = Math.sin(spot.angle) * 600;
+    player.speed = 600;
     playerLap.lap = 3;
     playerLap.nextCheckpoint = 3;
     playerLap.bestLapMs = 84110;
@@ -291,6 +304,7 @@ function applyShotPreset() {
       const s = pointAt(0.995 - (i + 1) * 0.015, i % 2 === 0 ? -24 : 24);
       car.x = s.x; car.y = s.y; car.angle = s.angle;
       car.vx = Math.cos(s.angle) * 570; car.vy = Math.sin(s.angle) * 570;
+      car.speed = 570;
       rivalLaps[i - 1].lap = 3;
       rivalLaps[i - 1].nextCheckpoint = 3;
     });
