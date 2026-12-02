@@ -22,7 +22,14 @@ const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+if (!existsSync(join(here, 'screenshots'))) {
+  // The gate needs 3-4 screenshots and the cover is the first by name; a
+  // missing folder here would only surface as a dossier refusal below.
+  console.error('main.ts: no dossier.json written: screenshots/ is missing (it holds your PNG or JPEG screenshots, the first by name the cover)');
+  process.exitCode = 1;
+  process.exit(process.exitCode);
+}
+cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
@@ -36,10 +43,12 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 try {
+  const dossier = buildDossier(out, caps);
   writeFileSync(
     join(out, 'dossier.json'),
-    buildDossier(out, caps),
+    dossier,
   );
+  console.log(`main.ts: wrote ${join(out, 'dossier.json')} (${dossier.length} bytes)`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
